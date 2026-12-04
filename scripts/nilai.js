@@ -33,6 +33,7 @@ try { tandaiMode(); } catch (e) { console.error(e); }
         `<option value="${e.id}">${e.nama} — ${e.hari}</option>`).join('') + '</optgroup>').join('');
     el('pilihEkskul').addEventListener('change', muatSiswa);
     el('tombolSimpan').addEventListener('click', simpan);
+    el('tombolBatal').addEventListener('click', batal);
     el('terapkan').addEventListener('click', terapkanMassal);
     el('unduhNilai').addEventListener('click', unduh);
     if (adalahPengelola()) {
@@ -143,10 +144,13 @@ async function bukaTutup() {
   const jadi = !p.dibuka;
   if (!confirm(jadi
     ? `Buka pengisian nilai ${p.tahun_ajaran} semester ${p.semester}? Pembina akan bisa mengisi.`
-    : `Tutup pengisian nilai ${p.tahun_ajaran} semester ${p.semester}? Pembina tidak bisa mengubah lagi.`)) return;
+    : `Tutup pengisian nilai ${p.tahun_ajaran} semester ${p.semester}? Pembina tidak bisa mengubah lagi.` +
+      (adaPerubahan() ? '\n\nPerubahan nilai yang belum disimpan di layar ini akan hilang.' : ''))) return;
   try {
     await ubahStatusPeriode(p.id, jadi);
     await muatPeriode();
+    // Daftar digambar ulang supaya isiannya ikut terbuka atau terkunci.
+    await muatSiswa();
     sukses(jadi ? 'Pengisian nilai dibuka.' : 'Pengisian nilai ditutup.');
   } catch (e) { laporError(e); }
 }
@@ -219,6 +223,24 @@ function hitung() {
   const terisi = isi.filter(x => x.predikat).length;
   el('hitungTerisi').textContent = terisi + ' terisi';
   el('hitungDari').textContent = `dari ${isi.length} siswa`;
+  el('tombolBatal').hidden = !adaPerubahan();
+}
+
+// Isian layar yang berbeda dari nilai tersimpan.
+function adaPerubahan() {
+  return kumpulkan().some(x => {
+    const n = NILAI[x.siswa_id] || {};
+    return x.predikat !== (n.predikat || '') || x.deskripsi !== (n.deskripsi || '').trim();
+  });
+}
+
+// Kembali ke nilai terakhir yang tersimpan.
+function batal() {
+  if (!confirm('Batalkan perubahan yang belum disimpan? Nilai kembali seperti terakhir disimpan.')) return;
+  bersihkanPesan();
+  el('predikatMassal').value = '';
+  gambar();
+  sukses('Perubahan dibatalkan.');
 }
 
 function terapkanMassal() {
@@ -233,20 +255,24 @@ function terapkanMassal() {
 async function simpan() {
   bersihkanPesan();
   if (!aktif || !aktif.dibuka) { laporError('Pengisian nilai sedang ditutup.'); return; }
-  const isi = kumpulkan().filter(x => x.predikat || x.deskripsi);
+  const isi = kumpulkan().filter(x => x.predikat || x.deskripsi || NILAI[x.siswa_id]);
   if (!isi.length) { laporError('Belum ada nilai yang diisi.'); return; }
   const tombol = el('tombolSimpan');
+  el('tombolBatal').disabled = true;
   tombol.disabled = true;
   tombol.textContent = 'Menyimpan…';
   try {
     await simpanNilai(aktif.id, el('pilihEkskul').value, isi, AKUN.nama);
     NILAI = await ambilNilai(aktif.id, el('pilihEkskul').value);
-    sukses(`${isi.filter(x => x.predikat).length} nilai tersimpan.`);
+    hitung();
+    const jumlah = isi.filter(x => x.predikat).length;
+    sukses(jumlah ? `${jumlah} nilai tersimpan.` : 'Perubahan tersimpan.');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   } catch (e) {
     laporError(e);
   } finally {
     tombol.disabled = false;
+    el('tombolBatal').disabled = false;
     tombol.textContent = 'Simpan nilai';
   }
 }
