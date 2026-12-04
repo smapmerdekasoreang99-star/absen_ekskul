@@ -12,6 +12,7 @@ const PREDIKAT = { A: 'Sangat Baik', B: 'Baik', C: 'Cukup', D: 'Perlu Bimbingan'
 
 let AKUN = null, EKSKUL = [], PEMBINA_NAMA = {}, PERIODE = [], aktif = null;
 let SISWA = [], HADIR = {}, NILAI = {};
+let kegiatanTampil = '';   // kegiatan yang daftarnya sedang di layar
 
 AKUN = wajibMasuk(false);
 try { tandaiMode(); } catch (e) { console.error(e); }
@@ -31,7 +32,7 @@ try { tandaiMode(); } catch (e) { console.error(e); }
     el('pilihEkskul').innerHTML = perKategori(EKSKUL).map(([kategori, isi]) =>
       `<optgroup label="${kategori}">` + isi.map(e =>
         `<option value="${e.id}">${e.nama} — ${e.hari}</option>`).join('') + '</optgroup>').join('');
-    el('pilihEkskul').addEventListener('change', muatSiswa);
+    el('pilihEkskul').addEventListener('change', gantiKegiatan);
     el('tombolSimpan').addEventListener('click', simpan);
     el('tombolBatal').addEventListener('click', batal);
     el('terapkan').addEventListener('click', terapkanMassal);
@@ -156,10 +157,23 @@ async function bukaTutup() {
 }
 
 // ---------------------------------------------------------------- siswa
+function gantiKegiatan() {
+  if (adaPerubahan()) {
+    const e = EKSKUL.find(x => String(x.id) === kegiatanTampil);
+    if (!confirm(`Nilai ${e ? e.nama : 'kegiatan ini'} belum disimpan. Pindah kegiatan akan menghapus perubahan itu.` +
+      '\n\nTekan Batal untuk tetap di sini, lalu Simpan nilai.')) {
+      el('pilihEkskul').value = kegiatanTampil;
+      return;
+    }
+  }
+  muatSiswa();
+}
+
 async function muatSiswa() {
   bersihkanPesan();
   const id = el('pilihEkskul').value;
   if (!id) return;
+  kegiatanTampil = id;
   el('daftarNilai').innerHTML = '<p class="kosong">Memuat…</p>';
   try {
     // Ketiganya hanya butuh kegiatan dan periode — diminta serentak.
