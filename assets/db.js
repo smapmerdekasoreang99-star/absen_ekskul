@@ -532,6 +532,14 @@ export async function simpanNilai(periodeId, ekskulId, daftar, diisiOleh) {
   );
 }
 
+// NISN peserta, diperiksa PIN-nya di database; null bila PIN tidak berhak.
+export async function nisnPeserta(pin) {
+  if (MODE === 'contoh')
+    return pin === '12345678' ? Object.fromEntries(D.SISWA.map((s, i) => [s.id, '00' + (10000000 + i)])) : null;
+  const c = await sb();
+  return periksa(await c.rpc('ae_nisn_peserta', { p_pin: pin }), 'Gagal mengambil NISN');
+}
+
 // Rekap kehadiran satu ekskul pada rentang tanggal, dihitung per siswa.
 export async function kehadiranPerSiswa(ekskulId, dari, sampai) {
   const { sesi, kehadiran } = await muatPeriode(dari, sampai);

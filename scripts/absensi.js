@@ -1,10 +1,10 @@
 import { ambilMaster, pesertaEkskul, ambilSesi, simpanSesi, unggahFoto, ambilPengaturan }
-  from '../assets/db.js?v=20260928d';
+  from '../assets/db.js?v=20261204d';
 import { wajibMasuk, ekskulBoleh, tandaiMode, laporError, sukses, bersihkanPesan,
          kompresGambar, hariIni, namaHari, tanggalPanjang, mingguKe, jam, kategoriDari,
          pembimbingDari, dibimbingBersama, isianBlanko }
-  from '../assets/ui.js?v=20260929f';
-import { unduhBlankoHadirXLSX, pakaiIdentitas } from '../assets/dokumen.js?v=20261006a';
+  from '../assets/ui.js?v=20261204d';
+import { unduhBlankoHadirXLSX, pakaiIdentitas } from '../assets/dokumen.js?v=20261204d';
 
 const el = id => document.getElementById(id);
 let AKUN = null, EKSKUL = [], PEMBINA = {}, SISWA = [], STATUS = {};

@@ -70,6 +70,32 @@ function simpan(blob, namaBerkas) {
 }
 
 const tepi = { style: 'thin', color: { argb: GARIS } };
+const tepiHalus = { style: 'thin', color: { argb: 'FFE3DDCF' } };
+const tepiTegas = { style: 'thin', color: { argb: 'FF8C8474' } };
+const KAKI_HALAMAN = { oddFooter: '&R&8Halaman &P dari &N' };
+
+/* Baris berurutan dengan kunci sama (satu siswa, satu kegiatan) dijadikan
+   satu kelompok: kolom yang disebut digabung sehingga isinya tercetak sekali,
+   antarbaris dalam kelompok bergaris halus, antarkelompok bergaris tegas. */
+export function kelompokBaris(kunci) {
+  const hasil = [];
+  kunci.forEach((k, i) => {
+    const akhir = hasil[hasil.length - 1];
+    if (akhir && akhir.k === k) akhir.sampai = i;
+    else hasil.push({ k, dari: i, sampai: i });
+  });
+  return hasil;
+}
+function rapikanKelompok(ws, rAwal, kunci, kolomGabung, K) {
+  kelompokBaris(kunci).forEach(({ dari, sampai }) => {
+    for (let i = dari; i <= sampai; i++)
+      for (let k = 1; k <= K; k++)
+        ws.getCell(rAwal + i, k).border = { left: tepi, right: tepi,
+          top: i === dari ? tepiTegas : tepiHalus, bottom: i === sampai ? tepiTegas : tepiHalus };
+    if (sampai > dari) kolomGabung.forEach(k => ws.mergeCells(rAwal + dari, k, rAwal + sampai, k));
+  });
+}
+
 const semuaTepi = { top: tepi, left: tepi, bottom: tepi, right: tepi };
 
 /* Penjaga: bila assets/kop-dokumen.js tidak termuat, unduhan gagal dengan
@@ -121,40 +147,61 @@ function selIsi(ws, r, k, nilai, opsi = {}) {
   sel.value = nilai;
   sel.font = { name: 'Calibri', size: 10, bold: !!opsi.tebal, color: { argb: TINTA } };
   sel.border = semuaTepi;
-  sel.alignment = { vertical: 'middle', horizontal: opsi.rata || 'left', wrapText: !!opsi.bungkus };
+  sel.alignment = { vertical: 'middle', horizontal: opsi.rata || 'left', wrapText: !!opsi.bungkus,
+                    ...(!opsi.rata || opsi.rata === 'left' ? { indent: 1 } : {}) };
   if (opsi.rupiah) sel.numFmt = '#,##0';
   return sel;
 }
 
 // =====================================================================
 // B. NILAI EKSTRAKURIKULER PER KELAS
-// baris: [{ nama, ekskul, predikat, keterangan, deskripsi }]
+// baris: [{ siswa_id, nama, ekskul, predikat, keterangan, deskripsi }]
 // =====================================================================
-export async function unduhNilaiKelasXLSX({ kelas, periode, baris, namaBerkas, judulKategori }) {
+function ringkasanNilai(baris) {
+  const n = p => baris.filter(b => (b.predikat || '') === p).length;
+  return `${new Set(baris.map(b => b.siswa_id)).size} siswa · ${baris.length} nilai kegiatan · ` +
+    ['A', 'B', 'C', 'D'].filter(n).map(p => `${p}: ${n(p)}`).concat(n('') ? ['belum dinilai: ' + n('')] : []).join(' · ');
+}
+export async function unduhNilaiKelasXLSX({ kelas, periode, baris, namaBerkas, judulKategori, nisn }) {
   const ExcelJS = await excel();
   const wb = new ExcelJS.Workbook();
   const ws = wb.addWorksheet(kelas.replace(/[\\/*?:[\]]/g, '-'), {
-    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1,
-                 margins: { left: 0.5, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } }
+    pageSetup: { paperSize: 9, orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
+                 margins: { left: 0.5, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+    headerFooter: KAKI_HALAMAN
   });
-  ws.columns = [{ width: 5 }, { width: 28 }, { width: 20 },
-                { width: 9 }, { width: 16 }, { width: 36 }];
+  // Kolom NISN (bila ada) tepat sebelum nama; kolom sesudahnya bergeser satu.
+  const o = nisn ? 1 : 0, K = 6 + o;
+  ws.columns = [{ width: 5 }, ...(nisn ? [{ width: 13 }] : []), { width: 32 }, { width: 20 },
+                { width: 9 }, { width: 17 }, { width: 38 }];
   // Baris awal tabel mengikuti tinggi kop, yang berubah bila operator
   // memperbesar logo atau tulisannya.
   let r = await kop(ws, wb, `NILAI ${judulKategori || "EKSTRAKURIKULER"} — KELAS ${kelas}`,
-                    periode, 6);
-  barisJudulTabel(ws, r, ['No.', 'Nama Siswa', 'Kegiatan',
+                    periode, K);
+  barisJudulTabel(ws, r, ['No.', ...(nisn ? ['NISN'] : []), 'Nama Siswa', 'Kegiatan',
                           'Nilai', 'Keterangan', 'Deskripsi']);
+  ws.pageSetup.printTitlesRow = `${r}:${r}`;
   r++;
+  const rAwal = r, kunci = baris.map(b => b.siswa_id);
+  const nomor = [];
+  kelompokBaris(kunci).forEach((x, n) => { for (let i = x.dari; i <= x.sampai; i++) nomor[i] = n + 1; });
   baris.forEach((b, i) => {
-    selIsi(ws, r, 1, i + 1, { rata: 'center' });
-    selIsi(ws, r, 2, b.nama);
-    selIsi(ws, r, 3, b.ekskul);
-    selIsi(ws, r, 4, b.predikat || '', { rata: 'center', tebal: true });
-    selIsi(ws, r, 5, b.keterangan || '');
-    selIsi(ws, r, 6, b.deskripsi || '', { bungkus: true });
+    selIsi(ws, r, 1, nomor[i], { rata: 'center' });
+    if (nisn) selIsi(ws, r, 2, nisn[b.siswa_id] || '—', { rata: 'center' });
+    selIsi(ws, r, 2 + o, b.nama);
+    selIsi(ws, r, 3 + o, b.ekskul);
+    selIsi(ws, r, 4 + o, b.predikat || '—', { rata: 'center', tebal: true });
+    selIsi(ws, r, 5 + o, b.keterangan || (b.predikat ? '' : 'Belum dinilai'));
+    selIsi(ws, r, 6 + o, b.deskripsi || '', { bungkus: true });
+    // Tinggi dihitung sendiri: Excel tidak menghitungnya untuk baris bersel gabungan.
+    ws.getRow(r).height = Math.max(20, 6 + 14 * Math.ceil(String(b.deskripsi || '').length / 36));
     r++;
   });
+  rapikanKelompok(ws, rAwal, kunci, nisn ? [1, 2, 3] : [1, 2], K);
+  r++;
+  ws.mergeCells(r, 1, r, K);
+  ws.getCell(r, 1).value = ringkasanNilai(baris);
+  ws.getCell(r, 1).font = { name: 'Calibri', size: 9, italic: true, color: { argb: TINTA } };
   r += 2;
   const biasa = { name: 'Calibri', size: 10, color: { argb: TINTA } };
   const tebalGaris = { name: 'Calibri', size: 10, bold: true, color: { argb: TINTA } };
@@ -185,6 +232,7 @@ export async function unduhNilaiKelasXLSX({ kelas, periode, baris, namaBerkas, j
 //   keterangan     [[label, isi]] di atas tabel, mis. Kegiatan, Pembina
 //   kolom          [{ t, w, rata: 'left'|'center'|'right', bungkus }]
 //   baris          [[nilai…]]; sel boleh { v, rata, indent }
+//   kelompok       { kunci: [per baris], kolom: [nomor kolom yang digabung] }
 //   jumlah         baris penutup bertebal, boleh null
 //   catatanBawah   [teks] tepat di bawah tabel
 //   tinggiBaris    tinggi baris isi (poin), mis. untuk ruang paraf
@@ -198,7 +246,8 @@ async function tulisTabel(wb, o) {
   const ws = wb.addWorksheet(namaLembar(o.lembar || o.judul), {
     pageSetup: { paperSize: 9, orientation: o.melintang ? 'landscape' : 'portrait',
                  fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true,
-                 margins: { left: 0.5, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } }
+                 margins: { left: 0.5, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 } },
+    headerFooter: KAKI_HALAMAN
   });
   ws.columns = kolom.map(k => ({ width: k.w || 12 }));
   let r = await kop(ws, wb, o.judul, o.sub || '', K);
@@ -221,17 +270,19 @@ async function tulisTabel(wb, o) {
   const rKepala = r;
   barisJudulTabel(ws, r, kolom.map(k => k.t));
   r++;
+  const rAwal = r;
   o.baris.forEach(b => {
     kolom.forEach((k, j) => {
       const x = b[j];
       const obj = x !== null && typeof x === 'object' && 'v' in x;
       const sel = selIsi(ws, r, j + 1, obj ? x.v : (x ?? ''),
                          { rata: (obj && x.rata) || k.rata, bungkus: k.bungkus });
-      if (obj && x.indent) sel.alignment = { ...sel.alignment, indent: x.indent };
+      if (obj && 'indent' in x) sel.alignment = { ...sel.alignment, indent: x.indent };
     });
     if (o.tinggiBaris) ws.getRow(r).height = o.tinggiBaris;
     r++;
   });
+  if (o.kelompok) rapikanKelompok(ws, rAwal, o.kelompok.kunci, o.kelompok.kolom, K);
   if (o.jumlah) {
     kolom.forEach((k, j) => {
       const sel = selIsi(ws, r, j + 1, o.jumlah[j] ?? '', { rata: k.rata, tebal: true });
@@ -414,8 +465,12 @@ export async function gambarNilaiKelas({ kelas, periode, baris, judulKategori })
   g.strokeStyle = '#D8D0BF';
   g.lineWidth = 1;
   g.font = '13px Arial, sans-serif';
+  let nomor = 0;
   baris.forEach((b, i) => {
-    const isi = [String(i + 1), b.nama, b.ekskul, b.predikat || '—',
+    const awal = !i || baris[i - 1].siswa_id !== b.siswa_id;
+    const akhir = !baris[i + 1] || baris[i + 1].siswa_id !== b.siswa_id;
+    if (awal) nomor++;
+    const isi = [awal ? String(nomor) : '', awal ? b.nama : '', b.ekskul, b.predikat || '—',
                  b.keterangan || '', b.deskripsi || ''];
     x = padding;
     g.fillStyle = '#241F17';
@@ -426,8 +481,10 @@ export async function gambarNilaiKelas({ kelas, periode, baris, judulKategori })
       g.fillText(potong(g, isi[j], k.w - 18), tx, y + 25);
       x += k.w;
     });
+    // Garis penuh antarsiswa; antarkegiatan satu siswa garis muda mulai kolom Kegiatan.
+    g.strokeStyle = akhir ? '#A89F8C' : '#E6E0D3';
     g.beginPath();
-    g.moveTo(padding, y + tinggiBaris);
+    g.moveTo(akhir ? padding : padding + kolom[0].w + kolom[1].w, y + tinggiBaris);
     g.lineTo(lebar - padding, y + tinggiBaris);
     g.stroke();
     y += tinggiBaris;

@@ -1,6 +1,6 @@
-import { ambilMaster, muatPeriode, jumlahPeserta } from '../assets/db.js?v=20260928d';
+import { ambilMaster, muatPeriode, jumlahPeserta } from '../assets/db.js?v=20261204d';
 import { wajibMasuk, ekskulBoleh, tandaiMode, laporError, hariIni,
-         tanggalPanjang, persen, jam, kategoriDari } from '../assets/ui.js?v=20260929f';
+         tanggalPanjang, persen, jam, kategoriDari } from '../assets/ui.js?v=20261204d';
 
 const AKUN = wajibMasuk(false);
 try { tandaiMode(); } catch (e) { console.error(e); }

@@ -1,11 +1,12 @@
 import { ambilMaster, muatPeriode, namaSiswa, jumlahPeserta, ambilPengaturan }
-  from '../assets/db.js?v=20260928d';
+  from '../assets/db.js?v=20261204d';
 import { wajibMasuk, ekskulBoleh, tandaiMode, laporError, bersihkanPesan, hariIni,
          tanggalPanjang, tanggalPendek, persen, jam,
-         kategoriDari, KATEGORI, urutKelasNama, pembimbingDari } from '../assets/ui.js?v=20260929f';
+         kategoriDari, KATEGORI, urutKelasNama, pembimbingDari } from '../assets/ui.js?v=20261204d';
 import { unduhTabelXLSX, ttdPembina, ttdKesiswaan, ttdKegiatan, ttdKoordinatorTahfidz,
          kegiatanTahfidz, pakaiIdentitas }
-  from '../assets/dokumen.js?v=20261006a';
+  from '../assets/dokumen.js?v=20261204d';
+import { mintaNisn } from '../assets/nisn.js?v=20261204d';
 
 const el = id => document.getElementById(id);
 const LABEL = { H: 'Hadir', TH: 'Tidak hadir', KG: 'Ditiadakan' };
@@ -410,7 +411,7 @@ function penandaTangan() {
   return [ttdKesiswaan()];
 }
 
-function isiUnduhan() {
+function isiUnduhan(nisn) {
   const nama = Object.fromEntries(EKSKUL.map(e => [e.id, e.nama]));
   const C = 'center';
   const jumlahKolom = (b, k) => b.reduce((a, x) => a + (x[k] || 0), 0);
@@ -450,18 +451,24 @@ function isiUnduhan() {
       kolom: [{ t: 'No.', w: 5, rata: C }, { t: 'Kegiatan', w: 22 }, { t: 'Pembina', w: 24 },
               { t: 'Pertemuan', w: 26 }, { t: 'Kehadiran Siswa', w: 11, rata: C },
               { t: 'Peserta', w: 9, rata: C }, { t: '% Kehadiran', w: 11, rata: C }],
+      kelompok: { kunci: b.map(x => x.ekskulPenuh + '|' + x.pembinaPenuh), kolom: [1, 2, 3] },
       baris: b.map(x => [x.no, x.ekskul, x.pembina, x.pertemuan, x.hadir, x.peserta, x.persen + '%']),
       jumlah: ['', 'Jumlah', '', `${b.length} pertemuan`, jumlahKolom(b, 'hadir'), jumlahKolom(b, 'peserta'), '—']
     };
   }
+  // Di layar diurutkan dari kehadiran terendah; berkasnya per kelas lalu nama.
+  const siswa = barisSiswa().sort((a, b) => urutKelasNama(a, b) ||
+    String(a.siswa_id).localeCompare(String(b.siswa_id)) || a.ekskul.localeCompare(b.ekskul, 'id'));
+  const no = {};
+  siswa.forEach(x => { no[x.siswa_id] = no[x.siswa_id] || Object.keys(no).length + 1; });
   return {
     judul: 'KEHADIRAN TIAP SISWA', berkas: 'kehadiran_siswa', melintang: false,
-    kolom: [{ t: 'No.', w: 5, rata: C }, { t: 'Nama Siswa', w: 28 }, { t: 'Kelas', w: 8, rata: C },
+    kolom: [{ t: 'No.', w: 5, rata: C }, ...(nisn ? [{ t: 'NISN', w: 13, rata: C }] : []), { t: 'Nama Siswa', w: 28 }, { t: 'Kelas', w: 8, rata: C },
             { t: 'Kegiatan', w: 20 }, { t: 'Hadir', w: 7, rata: C }, { t: 'Sakit', w: 7, rata: C },
             { t: 'Izin', w: 7, rata: C }, { t: 'Alfa', w: 7, rata: C }, { t: 'Pertemuan', w: 10, rata: C },
             { t: 'Kehadiran', w: 10, rata: C }],
-    // Di layar diurutkan dari kehadiran terendah; berkasnya per kelas lalu nama.
-    baris: barisSiswa().sort((a, b) => urutKelasNama(a, b) || a.ekskul.localeCompare(b.ekskul, 'id')).map((x, i) => [i + 1, x.nama, x.kelas, x.ekskul, x.H, x.S, x.I, x.A, x.total, x.persen + '%'])
+    kelompok: { kunci: siswa.map(x => x.siswa_id), kolom: nisn ? [1, 2, 3, 4] : [1, 2, 3] },
+    baris: siswa.map(x => [no[x.siswa_id], ...(nisn ? [nisn[x.siswa_id] || '—'] : []), x.nama, x.kelas, x.ekskul, x.H, x.S, x.I, x.A, x.total, x.persen + '%'])
   };
 }
 
@@ -469,7 +476,10 @@ async function unduh() {
   bersihkanPesan();
   const dari = el('dari').value, sampai = el('sampai').value;
   if (!SESI.length) { laporError('Belum ada data untuk diunduh.'); return; }
-  const isi = isiUnduhan();
+  // Hanya rekap per siswa yang memuat nama siswa.
+  const nisn = ['ekskul', 'pertemuan', 'pembina'].includes(tab) ? null : await mintaNisn();
+  if (nisn === false) return;
+  const isi = isiUnduhan(nisn);
   if (!isi.baris.length) { laporError('Tabel ini kosong pada rentang yang dipilih.'); return; }
   // Berkas yang disaring diberi penanda kategori di namanya, supaya tidak
   // tertukar dengan berkas yang berisi semua kegiatan.
@@ -484,6 +494,7 @@ async function unduh() {
       sub: `${k || 'Semua kategori'} · ${tanggalPanjang(dari)} – ${tanggalPanjang(sampai)}`,
       lembar: isi.judul.toLowerCase().replace(/^\w/, c => c.toUpperCase()),
       melintang: isi.melintang, kolom: isi.kolom, baris: isi.baris, jumlah: isi.jumlah,
+      kelompok: isi.kelompok,
       ttd: penandaTangan(),
       namaBerkas: `${isi.berkas}${sufiks}_${dari}_sd_${sampai}.xlsx`
     });

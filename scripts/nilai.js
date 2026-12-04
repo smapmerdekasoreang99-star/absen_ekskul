@@ -1,11 +1,12 @@
 import { ambilMaster, pesertaEkskul, daftarPeriode, simpanPeriode, ubahStatusPeriode,
          ambilNilai, simpanNilai, kehadiranPerSiswa,
-         nilaiSeluruhPeriode, ambilPengaturan } from '../assets/db.js?v=20260928d';
+         nilaiSeluruhPeriode, ambilPengaturan } from '../assets/db.js?v=20261204d';
 import { wajibMasuk, ekskulBoleh, adalahPengelola, tandaiMode, laporError, sukses,
          bersihkanPesan, tanggalPanjang, persen,
-         kategoriDari, perKategori, urutKelasNama, pembimbingDari } from '../assets/ui.js?v=20260929f';
+         kategoriDari, perKategori, urutKelasNama, pembimbingDari } from '../assets/ui.js?v=20261204d';
 import { unduhNilaiKelasXLSX, gambarNilaiKelas, kanvasKeBlob, simpanKanvasPNG,
-         pakaiIdentitas, unduhTabelXLSX, ttdKegiatan } from '../assets/dokumen.js?v=20261006a';
+         pakaiIdentitas, unduhTabelXLSX, ttdKegiatan } from '../assets/dokumen.js?v=20261204d';
+import { mintaNisn } from '../assets/nisn.js?v=20261204d';
 
 const el = id => document.getElementById(id);
 const PREDIKAT = { A: 'Sangat Baik', B: 'Baik', C: 'Cukup', D: 'Perlu Bimbingan' };
@@ -298,6 +299,8 @@ async function unduh() {
   if (!SISWA.length) { laporError('Belum ada peserta untuk diunduh.'); return; }
   const e = EKSKUL.find(x => x.id === el('pilihEkskul').value);
   if (!e) return;
+  const nisn = await mintaNisn();
+  if (nisn === false) return;
   const isi = Object.fromEntries(kumpulkan().map(x => [x.siswa_id, x]));
   // Semua pembimbing kegiatan (kegiatan bersama bisa lebih dari satu); nama
   // akun dipakai bila daftar namanya tidak termuat.
@@ -317,7 +320,7 @@ async function unduh() {
       keterangan: [['Kegiatan', `${e.nama} (${kategoriDari(e)})`], ['Pembina', pembina || '—'],
                    ...(aktif ? [['Periode', `${tanggalPanjang(aktif.tanggal_mulai)} – ${tanggalPanjang(aktif.tanggal_selesai)}`]] : [])],
       kolom: [
-        { t: 'No.', w: 5, rata: 'center' }, { t: 'Nama Siswa', w: 30 }, { t: 'Kelas', w: 9, rata: 'center' },
+        { t: 'No.', w: 5, rata: 'center' }, ...(nisn ? [{ t: 'NISN', w: 13, rata: 'center' }] : []), { t: 'Nama Siswa', w: 30 }, { t: 'Kelas', w: 9, rata: 'center' },
         { t: 'Pertemuan', w: 11, rata: 'center' }, { t: 'Hadir', w: 8, rata: 'center' },
         { t: '% Kehadiran', w: 12, rata: 'center' }, { t: 'Nilai', w: 8, rata: 'center' },
         { t: 'Keterangan', w: 16 }, { t: 'Deskripsi', w: 44, bungkus: true }
@@ -325,7 +328,7 @@ async function unduh() {
       baris: [...SISWA].sort(urutKelasNama).map((s, i) => {
         const h = HADIR[s.id] || { H: 0, total: 0 };
         const n = isi[s.id] || {};
-        return [i + 1, s.nama, s.kelas || '', h.total, h.H, h.total ? persen(h.H, h.total) + '%' : '—',
+        return [i + 1, ...(nisn ? [nisn[s.id] || '—'] : []), s.nama, s.kelas || '', h.total, h.H, h.total ? persen(h.H, h.total) + '%' : '—',
                 n.predikat || '', PREDIKAT[n.predikat] || '', n.deskripsi || ''];
       }),
       ttd: ttdKegiatan(e.nama, daftarPembina, { jabatan: `Pembina ${e.nama},` }),
@@ -369,6 +372,7 @@ async function susunKelas() {
         const k = s.kelas || 'Tanpa kelas';
         const n = nilai[s.id] || {};
         (KELAS[k] || (KELAS[k] = [])).push({
+          siswa_id: s.id,
           pembina: PEMBINA_NAMA[e.pembina_id] || '',
           nama: s.nama, ekskul: e.nama, kategori: kategoriDari(e),
           predikat: n.predikat || '', keterangan: PREDIKAT[n.predikat] || '',
@@ -377,7 +381,8 @@ async function susunKelas() {
       });
     }
     Object.values(KELAS).forEach(d => d.sort((a, b) =>
-      String(a.nama).localeCompare(String(b.nama), 'id') || a.ekskul.localeCompare(b.ekskul, 'id')));
+      String(a.nama).localeCompare(String(b.nama), 'id') ||
+      String(a.siswa_id).localeCompare(String(b.siswa_id)) || a.ekskul.localeCompare(b.ekskul, 'id')));
     const daftar = Object.keys(KELAS).sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
     // Jumlah barisnya tergantung kategori yang sedang dipilih, jadi angkanya
     // ditampilkan di keterangan tabel, bukan di nama kelas.
@@ -433,6 +438,8 @@ async function unduhKelas() {
   const k = el('pilihKelas').value;
   const isi = barisKelas();
   if (!isi.length) { laporError('Belum ada data pada kelas ini.'); return; }
+  const nisn = await mintaNisn();
+  if (nisn === false) return;
   const judulKategori = (kategoriKelas() || 'Kegiatan').toUpperCase();
   const berkas = 'nilai_' + (kategoriKelas() || 'kegiatan').toLowerCase().replace(/\s+/g, '_');
   const tombol = el('unduhKelasXlsx');
@@ -441,7 +448,7 @@ async function unduhKelas() {
   tombol.textContent = 'Menyiapkan…';
   try {
     const pembina = [...new Set(isi.map(x => x.pembina).filter(Boolean))];
-    const arg = { kelas: k, periode: labelPeriode(), baris: isi, judulKategori,
+    const arg = { nisn, kelas: k, periode: labelPeriode(), baris: isi, judulKategori,
                   pembina: pembina.length === 1 ? pembina[0] : '' };
     await unduhNilaiKelasXLSX({ ...arg, namaBerkas: `${berkas}_${k}.xlsx` });
     sukses('Berkas diunduh.');
@@ -463,6 +470,8 @@ async function unduhSemuaKelas() {
   // terunduh berkas kosong.
   const daftar = Object.keys(KELAS).filter(k => saring(KELAS[k]).length);
   if (!daftar.length) { laporError('Belum ada data pada kategori ini.'); return; }
+  const nisn = await mintaNisn();
+  if (nisn === false) return;
   const tombol = el('unduhSemuaKelas');
   tombol.disabled = true;
   tombol.textContent = 'Menyiapkan…';
@@ -471,7 +480,7 @@ async function unduhSemuaKelas() {
       const isi = saring(KELAS[k]);
       const p = [...new Set(isi.map(x => x.pembina).filter(Boolean))];
       await unduhNilaiKelasXLSX({
-        kelas: k, periode: labelPeriode(), baris: isi, judulKategori,
+        nisn, kelas: k, periode: labelPeriode(), baris: isi, judulKategori,
         pembina: p.length === 1 ? p[0] : '',
         namaBerkas: `${berkas}_${k}.xlsx`
       });
@@ -556,7 +565,7 @@ function teksWA(kelas, kat, isi) {
                  `Tahun Pelajaran ${labelPeriode()}`, ''];
   let no = 0, nama = null;
   isi.forEach(x => {
-    if (x.nama !== nama) { nama = x.nama; baris.push(`${++no}. ${x.nama}`); }
+    if (x.siswa_id !== nama) { nama = x.siswa_id; baris.push(`${++no}. ${x.nama}`); }
     baris.push(`    ${x.ekskul}: ${x.predikat ? `*${x.predikat}*` + (x.keterangan ? ` (${x.keterangan})` : '') : 'belum dinilai'}`);
   });
   baris.push('', '_Dikirim oleh Admin Kesiswaan, sah untuk digunakan sebagai nilai rapor._');
