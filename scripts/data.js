@@ -1,10 +1,10 @@
 import { ambilMaster, pesertaEkskul, cariSiswaSekolah, daftarKelas, semuaSiswaSekolah,
-         daftarkanPeserta, daftarkanPesertaBanyak, hapusPeserta, ambilPengaturan } from '../assets/db.js?v=20261204d';
+         daftarkanPeserta, daftarkanPesertaBanyak, hapusPeserta, ambilPengaturan } from '../assets/db.js?v=20261207a';
 import { wajibMasuk, ekskulBoleh, tandaiMode, laporError, sukses, bersihkanPesan, jam, perKategori,
-         isianBlanko } from '../assets/ui.js?v=20261204d';
-import { unduhBlankoHadirXLSX, pakaiIdentitas } from '../assets/dokumen.js?v=20261204d';
+         isianBlanko } from '../assets/ui.js?v=20261207a';
+import { unduhBlankoHadirXLSX, pakaiIdentitas } from '../assets/dokumen.js?v=20261207a';
 import { unduhFormatPeserta, bacaBerkasPeserta, cocokkanPeserta }
-  from '../assets/unggah-peserta.js?v=20261204d';
+  from '../assets/unggah-peserta.js?v=20261207a';
 
 const el = id => document.getElementById(id);
 let AKUN = null, EKSKUL = [], PEMBINA = {}, PESERTA = [], HASIL = [], jeda = null;

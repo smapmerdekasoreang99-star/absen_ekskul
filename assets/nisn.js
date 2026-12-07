@@ -2,8 +2,8 @@
 // NISN adalah kunci masuk siswa di aplikasi ujian, jadi tidak pernah dimuat
 // bersama halaman: database hanya memberikannya untuk PIN guru yang berhak.
 // Disimpan di memori halaman ini saja; hilang begitu halaman ditutup.
-import { nisnPeserta } from './db.js?v=20261204d';
-import { adalahPengelola } from './ui.js?v=20261204d';
+import { nisnPeserta } from './db.js?v=20261207a';
+import { adalahPengelola } from './ui.js?v=20261207a';
 
 let daftar = null;
 

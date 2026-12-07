@@ -1,12 +1,12 @@
 import { ambilMaster, pesertaEkskul, daftarPeriode, simpanPeriode, ubahStatusPeriode,
          ambilNilai, simpanNilai, kehadiranPerSiswa,
-         nilaiSeluruhPeriode, ambilPengaturan } from '../assets/db.js?v=20261204d';
+         nilaiSeluruhPeriode, ambilPengaturan } from '../assets/db.js?v=20261207a';
 import { wajibMasuk, ekskulBoleh, adalahPengelola, tandaiMode, laporError, sukses,
          bersihkanPesan, tanggalPanjang, persen,
-         kategoriDari, perKategori, urutKelasNama, pembimbingDari } from '../assets/ui.js?v=20261204d';
+         kategoriDari, perKategori, urutKelasNama, pembimbingDari } from '../assets/ui.js?v=20261207a';
 import { unduhNilaiKelasXLSX, gambarNilaiKelas, kanvasKeBlob, simpanKanvasPNG,
-         pakaiIdentitas, unduhTabelXLSX, ttdKegiatan } from '../assets/dokumen.js?v=20261204d';
-import { mintaNisn } from '../assets/nisn.js?v=20261204d';
+         pakaiIdentitas, unduhTabelXLSX, ttdKegiatan } from '../assets/dokumen.js?v=20261207a';
+import { mintaNisn } from '../assets/nisn.js?v=20261207a';
 
 const el = id => document.getElementById(id);
 const PREDIKAT = { A: 'Sangat Baik', B: 'Baik', C: 'Cukup', D: 'Perlu Bimbingan' };

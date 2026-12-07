@@ -454,9 +454,15 @@ export async function namaSiswa(ids) {
 }
 
 // ------------------------------------------------------- periode & nilai
+/* Periode selalu dibaca langsung dari database, tidak dari simpanan browser:
+   status dibuka/ditutup-nya menentukan isian nilai terbuka atau terkunci.
+   Dari simpanan, pembina yang pernah membuka halaman Nilai saat pengisian
+   masih ditutup tetap melihat "ditutup" sesudah kesiswaan membukanya
+   (7 Des 2026, laporan nilai Basket tidak dapat diisi). */
 export async function daftarPeriode() {
   if (MODE === 'contoh') return salin(D.PERIODE);
-  return pakaiRujukan('periode', daftarPeriodeJaringan);
+  lupakanRujukan('periode');   // buang simpanan lama yang mungkin basi
+  return daftarPeriodeJaringan();
 }
 async function daftarPeriodeJaringan() {
   const c = await sb();

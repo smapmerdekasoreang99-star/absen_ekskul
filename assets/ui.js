@@ -1,5 +1,5 @@
 // Fungsi bersama untuk semua halaman: sesi masuk, format, pesan, foto.
-import { MODE } from './db.js?v=20261204d';
+import { MODE } from './db.js?v=20261207a';
 
 export const PIN_PENGELOLA = 'merdeka2026';
 
